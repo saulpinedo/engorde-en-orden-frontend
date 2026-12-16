@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, getCountFromServer, setDoc, updateDoc, deleteDoc,
   query, where, orderBy, limit, runTransaction, serverTimestamp,
   Timestamp, onSnapshot, QueryConstraint,
   CollectionReference, DocumentReference, Firestore, Unsubscribe
@@ -23,6 +23,11 @@ export interface BaseDoc {
 })
 export class FirestoreService {
   private fs: Firestore = inject(FirebaseService).firestore;
+
+  /** Instancia subyacente de Firestore para operaciones batch/transaccionales. */
+  get raw(): Firestore {
+    return this.fs;
+  }
 
   // ──────────── helpers ────────────
   col(name: string): CollectionReference {
@@ -68,6 +73,19 @@ export class FirestoreService {
     if (orderField) constraints.push(orderBy(orderField, dir));
     const snap = await getDocs(query(this.col(colName), ...constraints));
     return snap.docs.map(d => ({ id: d.id, ...this.normalizeTimestamps(d.data()) })) as T[];
+  }
+
+  /** Consulta genérica con restricciones arbitrarias (where, orderBy, limit). */
+  async whereQuery<T = any>(colName: string, constraints: QueryConstraint[]): Promise<T[]> {
+    const snap = await getDocs(query(this.col(colName), ...constraints));
+    return snap.docs.map(d => ({ id: d.id, ...this.normalizeTimestamps(d.data()) })) as T[];
+  }
+
+  /** Cuenta documentos en servidor sin descargar sus datos (1 lectura por cada 1000 docs). */
+  async count(colName: string, ...constraints: QueryConstraint[]): Promise<number> {
+    const q = constraints.length ? query(this.col(colName), ...constraints) : this.col(colName);
+    const snap = await getCountFromServer(q);
+    return snap.data().count;
   }
 
   /**

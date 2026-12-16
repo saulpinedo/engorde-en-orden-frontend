@@ -1,7 +1,11 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
-import { LotService, Lote } from '../../core/services/lot.service';
+import { RouterModule } from '@angular/router';
+import { Lote } from '../../core/models';
+import { GranjasService } from '../../core/services/granjas.service';
+import { ProduccionService } from '../../core/services/produccion.service';
+import { SanidadService } from '../../core/services/sanidad.service';
+import { VentasService } from '../../core/services/ventas.service';
 import { RefreshService } from '../../core/services/refresh.service';
 
 @Component({
@@ -46,7 +50,7 @@ import { RefreshService } from '../../core/services/refresh.service';
           <div class="stat-card">
             <div class="stat-icon azul">⚖️</div>
             <div class="stat-content">
-              <span class="stat-value">{{ stats().pesoPromedio | number:'1.1-1' }}g</span>
+              <span class="stat-value">{{ stats().pesoPromedio > 0 ? (stats().pesoPromedio | number:'1.1-1') + 'g' : '—' }}</span>
               <span class="stat-label">Peso Promedio</span>
             </div>
           </div>
@@ -160,13 +164,16 @@ import { RefreshService } from '../../core/services/refresh.service';
   `]
 })
 export class DashboardComponent implements OnInit, OnDestroy {
-  private lotService = inject(LotService);
+  private granjas = inject(GranjasService);
+  private produccion = inject(ProduccionService);
+  private sanidad = inject(SanidadService);
+  private ventas = inject(VentasService);
   private refresh = inject(RefreshService);
   private refreshSub: any;
 
   lotes = signal<Lote[]>([]);
   loading = signal(true);
-  stats = signal({ lotesActivos: 0, totalPollos: 0, mortalidadPromedio: 0, pesoPromedio: 2500, totalInsumos: 0, ventasHoy: 0 });
+  stats = signal({ lotesActivos: 0, totalPollos: 0, mortalidadPromedio: 0, pesoPromedio: 0, totalInsumos: 0, ventasHoy: 0 });
 
   async ngOnInit(): Promise<void> {
     await this.loadData();
@@ -176,25 +183,34 @@ export class DashboardComponent implements OnInit, OnDestroy {
   async loadData(): Promise<void> {
     this.loading.set(true);
     try {
-      const lotesData = await this.lotService.getLotes();
+      const lotesData = await this.granjas.getLotes();
       this.lotes.set(lotesData);
       const activos = lotesData.filter(l => l.estado === 'ACTIVO');
-      
-      const [insumosData, ventasData] = await Promise.all([
-        this.lotService.getInsumos(),
-        this.lotService.getVentas()
+
+      const [totalInsumos, ventasHoy, ultimosPesajes] = await Promise.all([
+        this.sanidad.countInsumos(),
+        this.ventas.countVentasDiarias(),
+        Promise.all(activos.filter(l => !!l.id).map(l => this.produccion.getUltimoPesaje(l.id!)))
       ]);
-      
-      const hoy = new Date().toISOString().split('T')[0];
-      const ventasDelDia = ventasData.filter((v: any) => v.fecha === hoy);
-      
+
+      const totalInicial = activos.reduce((sum, l) => sum + (l.cantidadInicial || 0), 0);
+      const totalActual = activos.reduce((sum, l) => sum + (l.cantidadActual || 0), 0);
+      const mortalidadPromedio = totalInicial > 0
+        ? ((totalInicial - totalActual) / totalInicial) * 100
+        : 0;
+
+      const pesajesValidos = ultimosPesajes.filter((p): p is NonNullable<typeof p> => !!p && p.pesoPromedio > 0);
+      const pesoPromedio = pesajesValidos.length > 0
+        ? pesajesValidos.reduce((sum, p) => sum + p.pesoPromedio, 0) / pesajesValidos.length
+        : 0;
+
       this.stats.set({
         lotesActivos: activos.length,
-        totalPollos: activos.reduce((sum, l) => sum + l.cantidadActual, 0),
-        mortalidadPromedio: 0,
-        pesoPromedio: 2500,
-        totalInsumos: insumosData.length,
-        ventasHoy: ventasDelDia.length
+        totalPollos: totalActual,
+        mortalidadPromedio,
+        pesoPromedio,
+        totalInsumos,
+        ventasHoy
       });
     } catch (e) {
       console.error(e);
@@ -208,6 +224,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   getDiasVida(lote: Lote): number {
-    return this.lotService.getDiasVida(lote.fechaInicio);
+    return this.granjas.getDiasVida(lote.fechaInicio);
   }
 }

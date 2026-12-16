@@ -1,0 +1,302 @@
+    <div class="page-container">
+      @if (loading()) {
+        <div class="loading">Cargando calendario...</div>
+      } @else if (!lote()) {
+        <div class="error-state">
+          <h2>Lote no encontrado</h2>
+          <button class="btn-primary" (click)="goBack()">Volver a Lotes</button>
+        </div>
+      } @else {
+        <div class="page-header">
+          <div class="header-info">
+            <button class="btn-back" (click)="goBack()">←</button>
+            <div>
+              <h1>{{ lote()!.nombre || 'Lote ' + lote()!.id?.slice(0,4) }}</h1>
+              <p class="subtitle">{{ lote()!.galpon?.granja?.nombre }} / {{ lote()!.galpon?.nombre }}</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <span class="badge" [class]="'badge-' + lote()!.estado.toLowerCase()">{{ lote()!.estado }}</span>
+            <span class="badge badge-etapa">{{ lote()!.etapaActual }}</span>
+          </div>
+        </div>
+
+        <div class="main-layout">
+          <aside class="sidebar">
+            <div class="sidebar-section">
+              <h4>Vista de Etapas</h4>
+              <div class="toggle-group">
+                <button 
+                  class="toggle-btn" 
+                  [class.active]="vistaEtapa() === 'auto'"
+                  (click)="setVistaEtapa('auto')">
+                  🚀 Auto-navegar
+                </button>
+                <button 
+                  class="toggle-btn" 
+                  [class.active]="vistaEtapa() === 'strip'"
+                  (click)="setVistaEtapa('strip')">
+                  📊 Strip
+                </button>
+                <button 
+                  class="toggle-btn" 
+                  [class.active]="vistaEtapa() === 'ninguna'"
+                  (click)="setVistaEtapa('ninguna')">
+                  ❌ Ninguna
+                </button>
+              </div>
+              @if (vistaEtapa() === 'auto') {
+                <p class="helper-text">Navega mes por mes desde inicio del lote</p>
+              }
+              @if (vistaEtapa() === 'strip') {
+                <p class="helper-text">Barra de colores sobre los días</p>
+              }
+            </div>
+
+            <div class="sidebar-section">
+              <h4>Filtros</h4>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showMortalidad" (change)="updateFilters()"/>
+                <span class="filter-dot dot-mortalidad"></span>
+                Mortalidad
+              </label>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showConsumo" (change)="updateFilters()"/>
+                <span class="filter-dot dot-consumo"></span>
+                Consumo
+              </label>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showPesaje" (change)="updateFilters()"/>
+                <span class="filter-dot dot-pesaje"></span>
+                Pesaje
+              </label>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showVacuna" (change)="updateFilters()"/>
+                <span class="filter-dot dot-vacuna"></span>
+                Vacunas
+              </label>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showAntibiotico" (change)="updateFilters()"/>
+                <span class="filter-dot dot-antibiotico"></span>
+                Antibióticos
+              </label>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showVitamina" (change)="updateFilters()"/>
+                <span class="filter-dot dot-vitamina"></span>
+                Vitaminas
+              </label>
+              <label class="filter-item">
+                <input type="checkbox" [(ngModel)]="showDesinfectante" (change)="updateFilters()"/>
+                <span class="filter-dot dot-desinfectante"></span>
+                Desinfectantes
+              </label>
+            </div>
+
+            <div class="sidebar-section">
+              <h4>Etapas</h4>
+              <div class="etapa-indicator inicio">
+                <span class="etapa-color"></span>
+                <span>Inicio (Días 1-10)</span>
+              </div>
+              <div class="etapa-indicator crecimiento">
+                <span class="etapa-color"></span>
+                <span>Crecimiento (Días 11-25)</span>
+              </div>
+              <div class="etapa-indicator engorde">
+                <span class="etapa-color"></span>
+                <span>Engorde (Días 26-45)</span>
+              </div>
+            </div>
+
+            @if (vistaEtapa() === 'auto') {
+              <div class="sidebar-section">
+                <h4>Ir a Mes</h4>
+                <button class="btn-nav" (click)="navigateToMonth('prev')">◀ Mes Anterior</button>
+                <button class="btn-nav" (click)="navigateToMonth('today')">📍 Hoy</button>
+                <button class="btn-nav" (click)="navigateToMonth('next')">Mes Siguiente ▶</button>
+                <div class="mes-info">
+                  <small>Día {{ diasVida() }} de 45</small>
+                </div>
+              </div>
+            }
+          </aside>
+
+          <main class="content">
+            @if (vistaEtapa() === 'strip') {
+              <div class="etapas-strip">
+                @for (day of getDiasEtapas(); track day.date) {
+                  <div 
+                    class="etapa-day" 
+                    [class]="'etapa-day-' + day.etapa.toLowerCase()"
+                    [title]="day.etapa + ' - Día ' + day.dayNumber">
+                    <span class="day-num">{{ day.dayNumber }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="stats-row">
+              <div class="stat">
+                <span class="stat-label">Día</span>
+                <span class="stat-value">{{ diasVida() }}</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Pollos Actuales</span>
+                <span class="stat-value">{{ lote()!.cantidadActual | number }}</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Mortalidad</span>
+                <span class="stat-value text-danger">{{ mortalidad() }}%</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Ingreso Pollitos</span>
+                <span class="stat-value">{{ lote()!.cantidadInicial | number }}</span>
+              </div>
+            </div>
+
+            <div class="calendar-card">
+              <full-calendar [options]="calendarOptions"></full-calendar>
+            </div>
+
+            <!-- Rentabilidad del lote -->
+            <div class="rentabilidad-card" [class.ganancia-pos]="rentabilidad().ganancia >= 0" [class.ganancia-neg]="rentabilidad().ganancia < 0">
+              <h3>📊 Rentabilidad del Lote</h3>
+              <div class="rent-grid">
+                <div class="rent-item">
+                  <span class="rent-label">Total gastado</span>
+                  <span class="rent-value text-danger">💸 {{ rentabilidad().totalGastos | number:'1.2-2' }} Bs</span>
+                </div>
+                <div class="rent-item">
+                  <span class="rent-label">Total vendido</span>
+                  <span class="rent-value text-success">💰 {{ rentabilidad().totalVentas | number:'1.2-2' }} Bs</span>
+                </div>
+                <div class="rent-item">
+                  <span class="rent-label">Ganancia neta</span>
+                  <span class="rent-value big">{{ rentabilidad().ganancia | number:'1.2-2' }} Bs</span>
+                </div>
+                <div class="rent-item">
+                  <span class="rent-label">ROI</span>
+                  <span class="rent-value big">{{ rentabilidad().roi | number:'1.1-1' }}%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gastos del lote -->
+            <div class="gastos-card">
+              <div class="gastos-header">
+                <h3>💸 Gastos Operativos</h3>
+                <button class="btn-mini" [routerLink]="['/gastos-operativos']">Ver todos →</button>
+              </div>
+              <div class="gastos-stats">
+                <span><strong>{{ totalGastos() | number:'1.2-2' }} Bs</strong> gastados en <strong>{{ cantidadGastos() }}</strong> gastos</span>
+              </div>
+              @if (ultimosGastos().length > 0) {
+                <table class="mini-table">
+                  <thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Monto</th></tr></thead>
+                  <tbody>
+                    @for (g of ultimosGastos(); track g.id) {
+                      <tr>
+                        <td>{{ g.fecha | date:'dd/MM' }}</td>
+                        <td><span class="mini-badge" [class]="'mini-' + g.categoria.toLowerCase()">{{ categoriaLabel(g.categoria) }}</span></td>
+                        <td>{{ g.descripcion }}</td>
+                        <td class="text-right"><strong>{{ g.monto | number:'1.2-2' }} Bs</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else {
+                <p class="text-muted">Aún no hay gastos registrados para este lote. <a [routerLink]="['/gastos-operativos']">Registrar el primero →</a></p>
+              }
+            </div>
+          </main>
+        </div>
+      }
+
+      @if (modalVisible()) {
+        <div class="modal-overlay" (click)="closeModal()">
+          <div class="modal" (click)="$event.stopPropagation()">
+            <h3>{{ getModalTitle() }}</h3>
+            
+            @if (modalMode() === 'select') {
+              <div class="event-types">
+                <button class="event-type-btn" (click)="setModalMode('mortalidad')">
+                  <span class="icon">💔</span>
+                  <span>Mortalidad</span>
+                </button>
+                <button class="event-type-btn" (click)="setModalMode('consumo')">
+                  <span class="icon">🌽</span>
+                  <span>Consumo</span>
+                </button>
+                <button class="event-type-btn" (click)="setModalMode('pesaje')">
+                  <span class="icon">⚖️</span>
+                  <span>Pesaje</span>
+                </button>
+                <button class="event-type-btn" (click)="setModalMode('vacuna')">
+                  <span class="icon">💉</span>
+                  <span>Vacuna</span>
+                </button>
+                <button class="event-type-btn" (click)="setModalMode('antibiotico')">
+                  <span class="icon">💊</span>
+                  <span>Antibiótico</span>
+                </button>
+                <button class="event-type-btn" (click)="setModalMode('vitamina')">
+                  <span class="icon">🌿</span>
+                  <span>Vitamina</span>
+                </button>
+                <button class="event-type-btn" (click)="setModalMode('desinfectante')">
+                  <span class="icon">🧴</span>
+                  <span>Desinfectante</span>
+                </button>
+              </div>
+            } @else {
+              <div class="form-grid">
+                @if (modalMode() === 'mortalidad') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Cantidad de pollos</label><input type="number" [(ngModel)]="form.cantidad" min="1" class="input-field"/></div>
+                  <div class="form-group"><label>Causa (opcional)</label><input type="text" [(ngModel)]="form.causa" placeholder="Ej: Disease..." class="input-field"/></div>
+                }
+                @if (modalMode() === 'consumo') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Cantidad (kg)</label><input type="number" [(ngModel)]="form.cantidadKg" step="0.5" min="0" class="input-field"/></div>
+                  <div class="info-box"><span class="info-icon">ℹ️</span><span>Durará {{ calcularDiasDuracion() }} días ({{ getConsumoPorPollo() }}g/pollo/día)</span></div>
+                }
+                @if (modalMode() === 'pesaje') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Peso Promedio (g)</label><input type="number" [(ngModel)]="form.pesoPromedio" step="10" class="input-field"/></div>
+                  <div class="form-group"><label>Muestra</label><input type="number" [(ngModel)]="form.muestra" min="1" class="input-field"/></div>
+                }
+                @if (modalMode() === 'vacuna') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Vacuna</label><select [(ngModel)]="form.catalogoVacunaId" class="input-field"><option value="">Seleccionar</option>@for (v of vacunas(); track v.id) { <option [value]="v.id">{{ v.nombre }}</option> }</select></div>
+                  <div class="form-group"><label>Notas</label><input type="text" [(ngModel)]="form.notas" placeholder="Opcional" class="input-field"/></div>
+                }
+                @if (modalMode() === 'antibiotico') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Antibiótico</label><select [(ngModel)]="form.catalogoId" class="input-field"><option value="">Seleccionar</option>@for (a of antibioticos(); track a.id) { <option [value]="a.id">{{ a.nombre }} ({{ a.unidad }})</option> }</select></div>
+                  <div class="form-group"><label>Cantidad</label><input type="number" [(ngModel)]="form.cantidad" step="0.1" min="0" class="input-field"/></div>
+                  <div class="form-group"><label>Notas</label><input type="text" [(ngModel)]="form.notas" placeholder="Opcional" class="input-field"/></div>
+                }
+                @if (modalMode() === 'vitamina') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Vitamina</label><select [(ngModel)]="form.catalogoId" class="input-field"><option value="">Seleccionar</option>@for (v of vitaminas(); track v.id) { <option [value]="v.id">{{ v.nombre }} ({{ v.unidad }})</option> }</select></div>
+                  <div class="form-group"><label>Cantidad</label><input type="number" [(ngModel)]="form.cantidad" step="0.1" min="0" class="input-field"/></div>
+                  <div class="form-group"><label>Notas</label><input type="text" [(ngModel)]="form.notas" placeholder="Opcional" class="input-field"/></div>
+                }
+                @if (modalMode() === 'desinfectante') {
+                  <div class="form-group"><label>Fecha</label><input type="date" [(ngModel)]="form.fecha" class="input-field"/></div>
+                  <div class="form-group"><label>Desinfectante</label><select [(ngModel)]="form.catalogoId" class="input-field"><option value="">Seleccionar</option>@for (d of desinfectantes(); track d.id) { <option [value]="d.id">{{ d.nombre }} ({{ d.unidad }})</option> }</select></div>
+                  <div class="form-group"><label>Cantidad</label><input type="number" [(ngModel)]="form.cantidad" step="0.1" min="0" class="input-field"/></div>
+                  <div class="form-group"><label>Notas</label><input type="text" [(ngModel)]="form.notas" placeholder="Opcional" class="input-field"/></div>
+                }
+              </div>
+              <div class="modal-actions">
+                @if (isEditing()) { <button class="btn-danger" (click)="deleteEvent()">🗑️</button> }
+                @if (!isEditing()) { <button class="btn-secondary" (click)="setModalMode('select')">←</button> }
+                <button class="btn-secondary" (click)="closeModal()">Cancelar</button>
+                <button class="btn-primary" (click)="saveEvent()">{{ isEditing() ? 'Actualizar' : 'Guardar' }}</button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>

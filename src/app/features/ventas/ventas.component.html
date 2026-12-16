@@ -1,0 +1,335 @@
+    <div class="page-container">
+      @if (!loteId) {
+        <div class="page-header">
+          <h1>Ventas</h1>
+        </div>
+        
+        <div class="lote-selector">
+          <label>Seleccionar Lote:</label>
+          <select [(ngModel)]="selectedLoteId" (change)="onLoteChange()" class="input-field">
+            <option value="">Seleccionar lote...</option>
+            @for (lote of lotes(); track lote.id) {
+              <option [value]="lote.id">
+                {{ lote.nombre || 'Lote ' + lote.id?.slice(0,6) }} 
+                ({{ getLoteInfo(lote) }})
+              </option>
+            }
+          </select>
+        </div>
+
+        @if (ventasDelDia().length > 0) {
+          <div class="ventas-hoy">
+            <h2>Ventas de Hoy</h2>
+            <div class="ventas-list">
+              @for (venta of ventasDelDia(); track venta.id) {
+                <div class="venta-card" [class]="'estado-' + venta.estado.toLowerCase()">
+                  <div class="venta-header">
+                    <strong>{{ venta.clienteNombre || 'Sin cliente' }}</strong>
+                    <span class="badge" [class]="venta.estado.toLowerCase()">{{ getEstadoLabel(venta.estado) }}</span>
+                  </div>
+                  <div class="venta-body">
+                    <div class="venta-info">
+                      <span>{{ venta.totalKg | number:'1.1-1' }} kg</span>
+                      <span>{{ venta.totalBs | number:'1.2-2' }} Bs</span>
+                      <span>@ {{ venta.precioKg }} Bs/kg</span>
+                    </div>
+                    <div class="venta-details">
+                      @if (venta.placa) { <span>🚗 {{ venta.placa }}</span> }
+                      <span>📍 {{ getLoteGalpon(venta) }}</span>
+                    </div>
+                  </div>
+                  <div class="venta-actions">
+                    <button class="btn-imprimir" (click)="imprimirBoleta(venta)">🖨️ Imprimir</button>
+                    <button class="btn-editar" (click)="editarVenta(venta)">✏️ Editar</button>
+                    <button class="btn-borrar" (click)="confirmarBorrar(venta)">🗑️ Borrar</button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      } @else {
+        <div class="page-header">
+          <div class="header-info">
+            <button class="btn-back" (click)="goBack()">←</button>
+            <div>
+              <h1>Ventas - {{ loteInfo()?.nombre || 'Lote' }}</h1>
+              <p class="subtitle">{{ loteInfo()?.galponNombre }} / {{ loteInfo()?.granjaNombre }}</p>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (loading()) {
+        <div class="loading">Cargando...</div>
+      } @else if (!loteId) {
+        <!-- Selector de lote arriba -->
+      } @else if (!showForm() && ventasDelLote().length > 0) {
+        <div class="resumen-lote">
+          <h3>Resumen del Lote</h3>
+          <div class="resumen-stats">
+            <div class="stat-card">
+              <span class="stat-label">Total Vendido</span>
+              <span class="stat-value">{{ resumenLote().totalKg | number:'1.1-1' }} kg</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Ingresos</span>
+              <span class="stat-value highlight">{{ resumenLote().totalBs | number:'1.2-2' }} Bs</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Por Cobrar</span>
+              <span class="stat-value warning">{{ resumenLote().pendientes | number:'1.2-2' }} Bs</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rentabilidad-card" [class.ganancia-pos]="rentabilidadLote().ganancia >= 0" [class.ganancia-neg]="rentabilidadLote().ganancia < 0">
+          <h3>📊 Rentabilidad</h3>
+          <div class="rent-grid">
+            <div class="rent-item">
+              <span class="rent-label">Total gastado</span>
+              <span class="rent-value text-danger">💸 {{ rentabilidadLote().totalGastos | number:'1.2-2' }} Bs</span>
+            </div>
+            <div class="rent-item">
+              <span class="rent-label">Total vendido</span>
+              <span class="rent-value text-success">💰 {{ rentabilidadLote().totalVentas | number:'1.2-2' }} Bs</span>
+            </div>
+            <div class="rent-item">
+              <span class="rent-label">Ganancia neta</span>
+              <span class="rent-value big">{{ rentabilidadLote().ganancia | number:'1.2-2' }} Bs</span>
+            </div>
+            <div class="rent-item">
+              <span class="rent-label">ROI</span>
+              <span class="rent-value big">{{ rentabilidadLote().roi | number:'1.1-1' }}%</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="ventas-lote-header">
+          <h3>Todas las Ventas del Lote</h3>
+          <div class="filtro-fecha">
+            <select [(ngModel)]="filtroEstado" (change)="filtrarVentasLote()" class="input-field">
+              <option value="todas">Todas</option>
+              <option value="pendiente">Pendientes</option>
+              <option value="cancelado">Canceladas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ventas-list ventas-todas">
+          @for (venta of ventasFiltradas(); track venta.id) {
+            <div class="venta-card" [class]="'estado-' + venta.estado.toLowerCase()">
+              <div class="venta-header">
+                <strong>{{ venta.clienteNombre || 'Sin cliente' }}</strong>
+                <span class="badge" [class]="venta.estado.toLowerCase()">{{ getEstadoLabel(venta.estado) }}</span>
+              </div>
+              <div class="venta-body">
+                <div class="venta-info">
+                  <span>{{ venta.totalKg | number:'1.1-1' }} kg</span>
+                  <span>{{ venta.totalBs | number:'1.2-2' }} Bs</span>
+                  <span>@ {{ venta.precioKg }} Bs/kg</span>
+                </div>
+                <div class="venta-details">
+                  <span>📅 {{ formatDate(venta.fecha) }}</span>
+                  @if (venta.placa) { <span>🚗 {{ venta.placa }}</span> }
+                </div>
+              </div>
+              <div class="venta-actions">
+                <button class="btn-imprimir" (click)="imprimirBoleta(venta)">🖨️ Imprimir</button>
+                <button class="btn-editar" (click)="editarVenta(venta)">✏️ Editar</button>
+                <button class="btn-borrar" (click)="confirmarBorrar(venta)">🗑️ Borrar</button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="empty-state">
+          <button class="btn-primary btn-large" (click)="nuevaVenta()">+ Nueva Venta</button>
+        </div>
+      } @else if (!showForm()) {
+        <div class="empty-state">
+          <p>No hay ventas registradas en este lote</p>
+          <button class="btn-primary btn-large" (click)="nuevaVenta()">+ Registrar Primera Venta</button>
+        </div>
+      }
+
+      @if (loading()) {
+        <div class="loading">Cargando...</div>
+      } @else if (showForm()) {
+        <div class="venta-form">
+          <div class="form-header">
+            <h2>{{ editandoVentaId ? 'Editar venta' : 'Nueva venta' }}</h2>
+          </div>
+          <div class="form-section">
+            <h3>1. Cliente</h3>
+            <div class="cliente-search">
+              <input 
+                type="text" 
+                [(ngModel)]="clienteSearch"
+                (input)="searchClientes()"
+                (focus)="showClienteDropdown = true"
+                placeholder="Buscar cliente..."
+                class="input-field"
+              />
+              @if (showClienteDropdown && clienteResults().length > 0) {
+                <div class="dropdown">
+                  @for (cliente of clienteResults(); track cliente.id) {
+                    <div class="dropdown-item" (click)="selectCliente(cliente)">
+                      {{ cliente.nombre }}
+                      @if (cliente.telefono) { <small>{{ cliente.telefono }}</small> }
+                    </div>
+                  }
+                  <div class="dropdown-item nuevo" (click)="createNewCliente()">
+                    + Crear nuevo cliente
+                  </div>
+                </div>
+              }
+            </div>
+            @if (selectedCliente()) {
+              <div class="selected-cliente">
+                <span>✓ {{ selectedCliente()!.nombre }}</span>
+                <button class="btn-link" (click)="clearCliente()">Cambiar</button>
+              </div>
+            }
+          </div>
+
+          <div class="form-section">
+            <h3>2. Precio por Kg</h3>
+            <div class="precio-input">
+              <input type="number" [(ngModel)]="precioKg" step="0.1" min="0" class="input-field" />
+              <span>Bs/kg</span>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h3>3. Pesadas</h3>
+            <div class="pesada-input">
+              <input 
+                type="number" 
+                [(ngModel)]="nuevaPesada" 
+                step="0.1" 
+                min="0"
+                placeholder="kg"
+                class="input-field input-kg"
+                (keyup.enter)="addPesada()"
+              />
+              <input 
+                type="number" 
+                [(ngModel)]="nuevaCantidadPollos" 
+                min="1"
+                placeholder="pollos"
+                class="input-field input-pollos"
+                (keyup.enter)="addPesada()"
+              />
+              <button class="btn-add" (click)="addPesada()">+ Agregar</button>
+            </div>
+            
+            <div class="pesadas-list">
+              @for (pesada of pesadas(); track pesada.id; let i = $index) {
+                <div class="pesada-item" (click)="editPesada(pesada, i)">
+                  <span class="pesada-num">{{ i + 1 }}</span>
+                  <div class="pesada-info">
+                    <span class="pesada-peso">{{ pesada.pesoKg | number:'1.1-1' }} kg</span>
+                    <span class="pesada-pollos">🐔 {{ pesada.cantidadPollos }}</span>
+                  </div>
+                  @if (editandoPesadaIndex === i) {
+                    <div class="pesada-edit" (click)="$event.stopPropagation()">
+                      <input type="number" [(ngModel)]="editPesadaKg" step="0.1" class="input-edit" />
+                      <input type="number" [(ngModel)]="editPesadaPollos" min="1" class="input-edit" />
+                      <button class="btn-save" (click)="savePesada(pesada.id!)">✓</button>
+                      <button class="btn-cancel" (click)="cancelEditPesada()">×</button>
+                    </div>
+                  } @else {
+                    <button class="btn-remove" (click)="removePesada(pesada.id!)">×</button>
+                  }
+                </div>
+              }
+              <div class="pesadas-total">
+                <strong>Total:</strong>
+                <span class="total-kg">{{ getTotalKg() | number:'1.1-1' }} kg</span>
+                <span class="total-pollos">{{ getTotalPollos() }} pollos</span>
+                <span class="total-bs">= {{ getTotalBs() | number:'1.2-2' }} Bs</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h3>4. Datos Adicionales</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Placa del vehículo</label>
+                <input type="text" [(ngModel)]="placa" placeholder="Ej: ABC-1234" class="input-field" />
+              </div>
+              <div class="form-group">
+                <label>Fecha</label>
+                <input type="date" [(ngModel)]="fecha" class="input-field" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Observaciones</label>
+              <input type="text" [(ngModel)]="observaciones" placeholder="Opcional" class="input-field" />
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn-secondary" (click)="cancel()">Cancelar</button>
+            <button class="btn-primary btn-large" (click)="guardarVenta()">
+              Guardar Venta ({{ getTotalBs() | number:'1.2-2' }} Bs)
+            </button>
+          </div>
+        </div>
+      } @else if (!loteId) {
+        <div class="empty-state">
+          <p>Selecciona un lote para comenzar</p>
+        </div>
+      }
+
+      @if (pagoModalVisible()) {
+        <div class="modal-overlay" (click)="closePagoModal()">
+          <div class="modal" (click)="$event.stopPropagation()">
+            <h3>Registrar Pago</h3>
+            <p class="modal-info">
+              Total: {{ ventaActual()?.totalBs | number:'1.2-2' }} Bs
+            </p>
+            <div class="form-group">
+              <label>Monto a pagar</label>
+              <input type="number" [(ngModel)]="montoPago" step="0.01" min="0" class="input-field" />
+            </div>
+            <div class="form-group">
+              <label>Método</label>
+              <select [(ngModel)]="metodoPago" class="input-field">
+                <option value="EFECTIVO">Efectivo</option>
+                <option value="TRANSFERENCIA">Transferencia</option>
+                <option value="OTRO">Otro</option>
+              </select>
+            </div>
+            <div class="modal-actions">
+              <button class="btn-secondary" (click)="closePagoModal()">Cancelar</button>
+              <button class="btn-primary" (click)="registrarPago()">Registrar</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (confirmDeleteVisible()) {
+        <div class="modal-overlay" (click)="cancelarBorrar()">
+          <div class="modal" (click)="$event.stopPropagation()">
+            <h3>¿Borrar venta?</h3>
+            <p class="modal-info">
+              {{ ventaAEliminar()?.clienteNombre || 'Sin cliente' }} ·
+              {{ ventaAEliminar()?.totalKg | number:'1.1-1' }} kg ·
+              {{ ventaAEliminar()?.totalBs | number:'1.2-2' }} Bs
+            </p>
+            <p class="modal-warn">
+              Esta acción no se puede deshacer. También se eliminarán sus pesadas y pagos.
+            </p>
+            <div class="modal-actions">
+              <button class="btn-secondary" (click)="cancelarBorrar()">Cancelar</button>
+              <button class="btn-danger" (click)="borrarVenta()" [disabled]="borrando()">
+                {{ borrando() ? 'Borrando...' : 'Sí, borrar' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
