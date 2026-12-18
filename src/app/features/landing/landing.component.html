@@ -1,0 +1,169 @@
+<div class="landing-page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="logo.png" alt="Engorde En Orden" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">Engorde <span class="accent">EnOrden</span></span>
+          <span class="brand-sub">TECNOLOGÍA PARA CRECER MEJOR</span>
+        </div>
+      </div>
+
+      <nav class="nav-actions">
+        <a href="#modulos" class="nav-link">Módulos</a>
+        @if (isAuthenticated()) {
+          <a routerLink="/dashboard" class="btn-login">
+            <i class="pi pi-th-large"></i> Ir al Dashboard
+          </a>
+        } @else {
+          <a routerLink="/auth/login" class="btn-login">
+            <i class="pi pi-sign-in"></i> Iniciar Sesión
+          </a>
+        }
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="pill">Control Avícola Inteligente</span>
+          <h1>
+            Engorde <span class="accent-red">En</span><span class="accent-yellow">Orden</span>
+          </h1>
+          <p class="hero-tagline">TECNOLOGÍA PARA CRECER MEJOR</p>
+          <p class="hero-desc">
+            Centraliza tus granjas, galpones, lotes, alimentación, pesajes, mortalidad,
+            sanidad y ventas en una sola plataforma en tiempo real.
+          </p>
+
+          <div class="hero-cta">
+            @if (isAuthenticated()) {
+              <a routerLink="/dashboard" class="btn-primary">
+                <i class="pi pi-arrow-right"></i> Entrar al Panel
+              </a>
+            } @else {
+              <a routerLink="/auth/login" class="btn-primary">
+                <i class="pi pi-sign-in"></i> Ingresar / Login
+              </a>
+            }
+            <a href="#modulos" class="btn-secondary">Ver Funcionalidades</a>
+          </div>
+
+          <div class="palette-strip">
+            <span class="dot yellow" title="#FFC107"></span>
+            <span class="dot red" title="#D32F2F"></span>
+            <span class="dot dark" title="#2B2B2B"></span>
+            <span class="dot orange" title="#FF7043"></span>
+            <span class="palette-label">Orden · Crecimiento · Productividad</span>
+          </div>
+        </div>
+
+        <div class="hero-preview" aria-label="Vista previa del Dashboard">
+          <div class="preview-window">
+            <div class="preview-bar">
+              <div class="preview-brand">
+                <img src="logo.png" alt="" />
+                <span>Engorde<strong>EnOrden</strong></span>
+              </div>
+              <span class="preview-pill">Dashboard en vivo</span>
+            </div>
+
+            <div class="preview-kpis">
+              <div class="kpi">
+                <span class="kpi-label">Lotes Activos</span>
+                <span class="kpi-val">8</span>
+                <span class="kpi-sub">En producción</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Pollos Totales</span>
+                <span class="kpi-val">24,560</span>
+                <span class="kpi-sub">En todos los lotes</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Peso Promedio</span>
+                <span class="kpi-val">2.35 kg</span>
+                <span class="kpi-badge green">+5.2% vs anterior</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Conversión</span>
+                <span class="kpi-val">1.72</span>
+                <span class="kpi-badge blue">Óptima</span>
+              </div>
+            </div>
+
+            <div class="preview-grid">
+              <div class="preview-chart-card">
+                <div class="card-title">Crecimiento por Lote</div>
+                <svg viewBox="0 0 260 110" class="chart-svg" role="img" aria-label="Curva de crecimiento">
+                  <line x1="16" y1="92" x2="248" y2="92" stroke="#e5e7eb" stroke-width="1" />
+                  <line x1="16" y1="62" x2="248" y2="62" stroke="#f3f4f6" stroke-width="1" />
+                  <line x1="16" y1="32" x2="248" y2="32" stroke="#f3f4f6" stroke-width="1" />
+                  <polyline fill="none" stroke="#28a745" stroke-width="2.5"
+                    points="20,86 65,78 110,64 155,46 200,32 242,16" />
+                  <polyline fill="none" stroke="#FFC107" stroke-width="2.5"
+                    points="20,88 65,80 110,70 155,54 200,40 242,26" />
+                  <polyline fill="none" stroke="#D32F2F" stroke-width="2"
+                    points="20,90 65,84 110,76 155,66 200,52 242,38" />
+                </svg>
+              </div>
+
+              <div class="preview-alerts-card">
+                <div class="card-title">Alertas Recientes</div>
+                <div class="alert-item red">
+                  <i class="pi pi-exclamation-triangle"></i>
+                  <div>
+                    <strong>Lote 03</strong>
+                    <span>Peso por debajo del esperado</span>
+                  </div>
+                </div>
+                <div class="alert-item yellow">
+                  <i class="pi pi-bell"></i>
+                  <div>
+                    <strong>Lote 05</strong>
+                    <span>Revisar consumo de alimento</span>
+                  </div>
+                </div>
+                <div class="alert-item orange">
+                  <i class="pi pi-heart"></i>
+                  <div>
+                    <strong>Lote 07</strong>
+                    <span>Mortalidad superior al 3%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modulos" class="features">
+      <div class="features-grid">
+        @for (item of features; track item.title) {
+          <div class="feature-card">
+            <div class="feature-icon" [class]="item.color">
+              <i [class]="'pi ' + item.icon"></i>
+            </div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.desc }}</p>
+          </div>
+        }
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-pillars">
+        <span><i class="pi pi-check-circle"></i> Orden</span>
+        <span><i class="pi pi-chart-line"></i> Crecimiento</span>
+        <span><i class="pi pi-bolt"></i> Productividad</span>
+      </div>
+      <a [routerLink]="isAuthenticated() ? '/dashboard' : '/auth/login'" class="footer-pill">
+        engorde-en-orden
+      </a>
+    </div>
+  </footer>
+</div>
