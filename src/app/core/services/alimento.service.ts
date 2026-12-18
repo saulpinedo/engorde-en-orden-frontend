@@ -1,110 +1,78 @@
 import { Injectable, inject } from '@angular/core';
-import { doc, writeBatch } from 'firebase/firestore';
-import { FirestoreService } from './firestore.service';
+import { ApiService } from './api.service';
 import { FaseAlimento, Formula, FormulaDetalle, Ingrediente } from '../models';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AlimentoService {
-  private fs = inject(FirestoreService);
+  private api = inject(ApiService);
 
   // ──────────── Fases de alimento ────────────
-  async getFasesAlimento(): Promise<FaseAlimento[]> {
-    return this.fs.getAll<FaseAlimento>('fasesAlimento', 'diaInicio', 'asc');
+  getFasesAlimento(): Promise<FaseAlimento[]> {
+    return this.api.get<FaseAlimento[]>('/fases-alimento');
   }
 
-  async createFaseAlimento(fase: Partial<FaseAlimento>): Promise<FaseAlimento> {
-    return this.fs.create<FaseAlimento>('fasesAlimento', fase);
+  createFaseAlimento(fase: Partial<FaseAlimento>): Promise<FaseAlimento> {
+    return this.api.post<FaseAlimento>('/fases-alimento', fase);
   }
 
-  async updateFaseAlimento(id: string, fase: Partial<FaseAlimento>): Promise<FaseAlimento> {
-    await this.fs.update('fasesAlimento', id, fase);
-    return (await this.fs.getById<FaseAlimento>('fasesAlimento', id))!;
+  updateFaseAlimento(id: string, fase: Partial<FaseAlimento>): Promise<FaseAlimento> {
+    return this.api.patch<FaseAlimento>(`/fases-alimento/${id}`, fase);
   }
 
-  async deleteFaseAlimento(id: string): Promise<void> {
-    await this.fs.remove('fasesAlimento', id);
+  deleteFaseAlimento(id: string): Promise<void> {
+    return this.api.delete(`/fases-alimento/${id}`);
   }
 
   // ──────────── Fórmulas ────────────
-  async getFormulas(): Promise<Formula[]> {
-    return this.fs.getAll<Formula>('formulas', 'nombre', 'asc');
+  getFormulas(): Promise<Formula[]> {
+    return this.api.get<Formula[]>('/formulas');
   }
 
-  async createFormula(formula: Partial<Formula>): Promise<Formula> {
-    return this.fs.create<Formula>('formulas', formula);
+  createFormula(formula: Partial<Formula>): Promise<Formula> {
+    return this.api.post<Formula>('/formulas', formula);
   }
 
-  async updateFormula(id: string, formula: Partial<Formula>): Promise<Formula> {
-    await this.fs.update('formulas', id, formula);
-    return (await this.fs.getById<Formula>('formulas', id))!;
+  updateFormula(id: string, formula: Partial<Formula>): Promise<Formula> {
+    return this.api.patch<Formula>(`/formulas/${id}`, formula);
   }
 
-  async deleteFormula(id: string): Promise<void> {
-    const detalles = await this.fs.whereEq<FormulaDetalle>('formulaDetalles', 'formulaId', id);
-    const batch = writeBatch(this.fs.raw);
-    detalles.forEach(d => {
-      if (d.id) batch.delete(doc(this.fs.raw, `formulaDetalles/${d.id}`));
-    });
-    batch.delete(doc(this.fs.raw, `formulas/${id}`));
-    await batch.commit();
+  deleteFormula(id: string): Promise<void> {
+    return this.api.delete(`/formulas/${id}`);
   }
 
   // ──────────── Ingredientes ────────────
-  async getIngredientes(): Promise<Ingrediente[]> {
-    return this.fs.getAll<Ingrediente>('ingredientes', 'nombre', 'asc');
+  getIngredientes(): Promise<Ingrediente[]> {
+    return this.api.get<Ingrediente[]>('/ingredientes');
   }
 
-  async createIngrediente(ing: Partial<Ingrediente>): Promise<Ingrediente> {
-    return this.fs.create<Ingrediente>('ingredientes', ing);
+  createIngrediente(ing: Partial<Ingrediente>): Promise<Ingrediente> {
+    return this.api.post<Ingrediente>('/ingredientes', ing);
   }
 
-  async updateIngrediente(id: string, ing: Partial<Ingrediente>): Promise<Ingrediente> {
-    await this.fs.update('ingredientes', id, ing);
-    return (await this.fs.getById<Ingrediente>('ingredientes', id))!;
+  updateIngrediente(id: string, ing: Partial<Ingrediente>): Promise<Ingrediente> {
+    return this.api.patch<Ingrediente>(`/ingredientes/${id}`, ing);
   }
 
-  async deleteIngrediente(id: string): Promise<void> {
-    await this.fs.remove('ingredientes', id);
+  deleteIngrediente(id: string): Promise<void> {
+    return this.api.delete(`/ingredientes/${id}`);
   }
 
   // ──────────── Fórmula detalles ────────────
-  async getFormulaDetalles(formulaId: string): Promise<FormulaDetalle[]> {
-    const detalles = await this.fs.whereEq<FormulaDetalle>('formulaDetalles', 'formulaId', formulaId);
-    if (detalles.length === 0) return detalles;
-    const ings = await this.getIngredientes();
-    return detalles.map(d => {
-      const ing = ings.find(i => i.id === d.ingredienteId);
-      return {
-        ...d,
-        ingredienteNombre: ing?.nombre,
-        ingredienteUnidad: ing?.unidad
-      };
-    });
+  getFormulaDetalles(formulaId: string): Promise<FormulaDetalle[]> {
+    return this.api.get<FormulaDetalle[]>('/formula-detalles', { formulaId });
   }
 
-  async addFormulaDetalle(detalle: Partial<FormulaDetalle>): Promise<FormulaDetalle> {
-    let ingredienteNombre: string | undefined;
-    let ingredienteUnidad: string | undefined;
-    if (detalle.ingredienteId) {
-      const ing = await this.fs.getById<Ingrediente>('ingredientes', detalle.ingredienteId);
-      ingredienteNombre = ing?.nombre;
-      ingredienteUnidad = ing?.unidad;
-    }
-    return this.fs.create<FormulaDetalle>('formulaDetalles', {
-      ...detalle,
-      ingredienteNombre,
-      ingredienteUnidad
-    });
+  addFormulaDetalle(detalle: Partial<FormulaDetalle>): Promise<FormulaDetalle> {
+    return this.api.post<FormulaDetalle>('/formula-detalles', detalle);
   }
 
-  async updateFormulaDetalle(id: string, detalle: Partial<FormulaDetalle>): Promise<FormulaDetalle> {
-    await this.fs.update('formulaDetalles', id, detalle);
-    return (await this.fs.getById<FormulaDetalle>('formulaDetalles', id))!;
+  updateFormulaDetalle(id: string, detalle: Partial<FormulaDetalle>): Promise<FormulaDetalle> {
+    return this.api.patch<FormulaDetalle>(`/formula-detalles/${id}`, detalle);
   }
 
-  async removeFormulaDetalle(id: string): Promise<void> {
-    await this.fs.remove('formulaDetalles', id);
+  removeFormulaDetalle(id: string): Promise<void> {
+    return this.api.delete(`/formula-detalles/${id}`);
   }
 }

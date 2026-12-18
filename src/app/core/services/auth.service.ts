@@ -1,33 +1,39 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import { Router } from '@angular/router';
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut as fbSignOut,
-  onAuthStateChanged,
-  updateProfile,
-  User as FbUser
-} from 'firebase/auth';
-import { FirebaseService } from './firebase.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiService } from './api.service';
+import { AUTH_TOKEN_KEY } from '../interceptors/auth.interceptor';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name?: string | null;
+  role: string;
+}
 
 /** Sesión simplificada: lo mínimo que la app necesita. */
 export interface AppSession {
-  user: FbUser;
-  accessToken?: string;
+  user: AuthUser;
+  accessToken: string;
+}
+
+interface AuthApiResponse {
+  accessToken: string;
+  user: AuthUser;
 }
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  private fb = inject(FirebaseService);
+  private api = inject(ApiService);
   private router = inject(Router);
 
   /** Emite cuando el estado de auth cambia (login/logout). */
   public authChange = new Subject<void>();
 
-  private userSignal = signal<FbUser | null>(null);
+  private userSignal = signal<AuthUser | null>(null);
   private sessionSignal = signal<AppSession | null>(null);
   private initialisedSignal = signal<boolean>(false);
 
@@ -36,79 +42,83 @@ export class AuthService {
   isAuthenticated = computed(() => !!this.userSignal());
   initialised = this.initialisedSignal.asReadonly();
 
-  constructor() {
-    this.initAuth();
-  }
+  private initPromise: Promise<void> | null = null;
 
   /**
-   * Resuelve cuando Firebase Auth termina la primera verificación de sesión.
+   * Resuelve cuando termina la verificación inicial del JWT guardado.
    * Usar en provideAppInitializer para que el authGuard no se ejecute antes.
    */
   waitForAuth(): Promise<void> {
-    return new Promise(resolve => {
-      const unsubscribe = onAuthStateChanged(this.fb.auth, () => {
-        unsubscribe();
-        resolve();
-      });
-    });
+    if (!this.initPromise) {
+      this.initPromise = this.restoreSession();
+    }
+    return this.initPromise;
   }
 
-  private initAuth(): void {
-    onAuthStateChanged(this.fb.auth, (fbUser) => {
-      if (fbUser) {
-        this.userSignal.set(fbUser);
-        this.sessionSignal.set({ user: fbUser });
-      } else {
-        this.userSignal.set(null);
-        this.sessionSignal.set(null);
-      }
+  private async restoreSession(): Promise<void> {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (!token) {
+      this.initialisedSignal.set(true);
+      return;
+    }
+
+    try {
+      const user = await this.api.get<AuthUser>('/auth/me');
+      this.userSignal.set(user);
+      this.sessionSignal.set({ user, accessToken: token });
+    } catch {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      this.userSignal.set(null);
+      this.sessionSignal.set(null);
+    } finally {
       this.initialisedSignal.set(true);
       this.authChange.next();
-    });
+    }
   }
 
   async signIn(email: string, password: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const cred = await signInWithEmailAndPassword(this.fb.auth, email, password);
-      this.userSignal.set(cred.user);
-      this.sessionSignal.set({ user: cred.user });
-      this.authChange.next();
+      const res = await this.api.post<AuthApiResponse>('/auth/login', { email, password });
+      this.setSession(res);
       return { success: true };
-    } catch (error: any) {
-      return { success: false, error: this.friendlyError(error?.code, error?.message) };
+    } catch (error) {
+      return { success: false, error: this.friendlyError(error) };
     }
   }
 
   async signUp(email: string, password: string, name?: string): Promise<{ success: boolean; error?: string }> {
     try {
-      const cred = await createUserWithEmailAndPassword(this.fb.auth, email, password);
-      if (name) {
-        await updateProfile(cred.user, { displayName: name });
-      }
+      const res = await this.api.post<AuthApiResponse>('/auth/register', { email, password, name });
+      this.setSession(res);
       return { success: true };
-    } catch (error: any) {
-      return { success: false, error: this.friendlyError(error?.code, error?.message) };
+    } catch (error) {
+      return { success: false, error: this.friendlyError(error) };
     }
   }
 
   async signOut(): Promise<void> {
-    await fbSignOut(this.fb.auth);
+    localStorage.removeItem(AUTH_TOKEN_KEY);
     this.userSignal.set(null);
     this.sessionSignal.set(null);
-    this.router.navigate(['/auth/login']);
+    this.authChange.next();
+    await this.router.navigate(['/auth/login']);
   }
 
-  /** Traduce códigos comunes de Firebase a mensajes legibles. */
-  private friendlyError(code?: string, fallback?: string): string {
-    switch (code) {
-      case 'auth/invalid-email': return 'Email inválido.';
-      case 'auth/user-not-found':
-      case 'auth/wrong-password':
-      case 'auth/invalid-credential': return 'Email o contraseña incorrectos.';
-      case 'auth/email-already-in-use': return 'Este email ya está registrado.';
-      case 'auth/weak-password': return 'La contraseña debe tener al menos 6 caracteres.';
-      case 'auth/too-many-requests': return 'Demasiados intentos. Probá más tarde.';
-      default: return fallback || 'Error desconocido';
+  private setSession(res: AuthApiResponse): void {
+    localStorage.setItem(AUTH_TOKEN_KEY, res.accessToken);
+    this.userSignal.set(res.user);
+    this.sessionSignal.set({ user: res.user, accessToken: res.accessToken });
+    this.initialisedSignal.set(true);
+    this.authChange.next();
+  }
+
+  private friendlyError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      const msg = error.error?.message;
+      if (Array.isArray(msg)) return msg[0];
+      if (typeof msg === 'string' && msg.length > 0) return msg;
+      if (error.status === 0) return 'No se pudo conectar con el servidor.';
     }
+    return 'Error desconocido';
   }
 }

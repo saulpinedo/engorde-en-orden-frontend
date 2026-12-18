@@ -18,6 +18,14 @@ import { AuthService } from '../../core/services/auth.service';
         </div>
         
         <form (ngSubmit)="onSubmit()" class="login-form">
+          @if (isRegisterMode) {
+            <div class="field">
+              <label for="name">Nombre</label>
+              <input id="name" type="text" [(ngModel)]="name" name="name"
+                     placeholder="Tu nombre" class="input-field"/>
+            </div>
+          }
+
           <div class="field">
             <label for="email">Email</label>
             <input id="email" type="email" [(ngModel)]="email" name="email" 
@@ -27,11 +35,15 @@ import { AuthService } from '../../core/services/auth.service';
           <div class="field">
             <label for="password">Contraseña</label>
             <input id="password" type="password" [(ngModel)]="password" name="password" 
-                   placeholder="Contraseña" class="input-field"/>
+                   placeholder="Contraseña (mín. 6 caracteres)" class="input-field"/>
           </div>
           
           <button type="submit" class="btn-primary" [disabled]="loading">
-            {{ loading ? 'Ingresando...' : 'Ingresar' }}
+            {{ loading ? (isRegisterMode ? 'Creando cuenta...' : 'Ingresando...') : (isRegisterMode ? 'Crear cuenta' : 'Ingresar') }}
+          </button>
+
+          <button type="button" class="btn-link" (click)="toggleMode()">
+            {{ isRegisterMode ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta' }}
           </button>
           
           @if (errorMessage) {
@@ -134,11 +146,26 @@ import { AuthService } from '../../core/services/auth.service';
       border-radius: 8px;
       text-align: center;
     }
+    .btn-link {
+      background: transparent;
+      border: none;
+      color: var(--secondary-color);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0.25rem;
+      text-align: center;
+    }
+    .btn-link:hover {
+      text-decoration: underline;
+    }
   `]
 })
 export class LoginComponent {
+  name = '';
   email = '';
   password = '';
+  isRegisterMode = false;
   loading = false;
   errorMessage = '';
 
@@ -146,6 +173,11 @@ export class LoginComponent {
     private authService: AuthService,
     private router: Router
   ) {}
+
+  toggleMode(): void {
+    this.isRegisterMode = !this.isRegisterMode;
+    this.errorMessage = '';
+  }
 
   async onSubmit(): Promise<void> {
     if (!this.email || !this.password) {
@@ -155,8 +187,10 @@ export class LoginComponent {
 
     this.loading = true;
     this.errorMessage = '';
-    
-    const result = await this.authService.signIn(this.email, this.password);
+
+    const result = this.isRegisterMode
+      ? await this.authService.signUp(this.email, this.password, this.name || undefined)
+      : await this.authService.signIn(this.email, this.password);
     this.loading = false;
 
     if (result.success) {

@@ -1,70 +1,36 @@
 import { Injectable, inject } from '@angular/core';
-import { FirestoreService } from './firestore.service';
+import { ApiService } from './api.service';
 import { RefreshService } from './refresh.service';
-import { StorageService } from './storage.service';
 import { VentasService } from './ventas.service';
-import { Galpon, GastoCategoria, GastoOperativo, Granja, Lote } from '../models';
+import { GastoCategoria, GastoOperativo } from '../models';
 
 @Injectable({
   providedIn: 'root'
 })
 export class GastosService {
-  private fs = inject(FirestoreService);
+  private api = inject(ApiService);
   private refresh = inject(RefreshService);
-  private storage = inject(StorageService);
   private ventas = inject(VentasService);
 
-  async getGastos(loteId?: string): Promise<GastoOperativo[]> {
-    return loteId
-      ? this.fs.whereEq<GastoOperativo>('gastosOperativos', 'loteId', loteId, 'fecha', 'desc')
-      : this.fs.getAll<GastoOperativo>('gastosOperativos', 'fecha', 'desc');
+  getGastos(loteId?: string): Promise<GastoOperativo[]> {
+    return this.api.get<GastoOperativo[]>('/gastos', loteId ? { loteId } : undefined);
   }
 
   async createGasto(gasto: Partial<GastoOperativo>): Promise<GastoOperativo> {
     if (!gasto.loteId) throw new Error('loteId es requerido');
-    let loteNombre = gasto.loteNombre;
-    let granjaNombre = gasto.granjaNombre;
-
-    if (!loteNombre || !granjaNombre) {
-      const lote = await this.fs.getById<Lote>('lotes', gasto.loteId);
-      if (lote) {
-        loteNombre = loteNombre || lote.nombre;
-        granjaNombre = granjaNombre || lote.granjaNombre;
-        if (!granjaNombre && lote.galponId) {
-          const galpon = await this.fs.getById<Galpon>('galpones', lote.galponId);
-          if (galpon?.granjaId) {
-            const granja = await this.fs.getById<Granja>('granjas', galpon.granjaId);
-            granjaNombre = granja?.nombre;
-          }
-        }
-      }
-    }
-
-    const created = await this.fs.create<GastoOperativo>('gastosOperativos', {
-      ...gasto,
-      loteNombre,
-      granjaNombre
-    });
+    const created = await this.api.post<GastoOperativo>('/gastos', gasto);
     this.refresh.triggerRefresh('gastos');
     return created;
   }
 
   async updateGasto(id: string, gasto: Partial<GastoOperativo>): Promise<GastoOperativo> {
-    await this.fs.update('gastosOperativos', id, gasto);
+    const updated = await this.api.patch<GastoOperativo>(`/gastos/${id}`, gasto);
     this.refresh.triggerRefresh('gastos');
-    return (await this.fs.getById<GastoOperativo>('gastosOperativos', id))!;
+    return updated;
   }
 
   async deleteGasto(id: string): Promise<void> {
-    const existing = await this.fs.getById<GastoOperativo>('gastosOperativos', id);
-    await this.fs.remove('gastosOperativos', id);
-    if (existing?.fotoPath) {
-      try {
-        await this.storage.deleteFile(existing.fotoPath);
-      } catch (e) {
-        console.warn('No se pudo borrar la foto del gasto:', existing.fotoPath, e);
-      }
-    }
+    await this.api.delete(`/gastos/${id}`);
     this.refresh.triggerRefresh('gastos');
   }
 

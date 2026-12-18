@@ -2,8 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { GranjasService } from './granjas.service';
 import { GastosService } from './gastos.service';
 import { VentasService, calcularEstadoVenta } from './ventas.service';
-import { FirestoreService } from './firestore.service';
-import { StorageService } from './storage.service';
+import { ApiService } from './api.service';
 import { RefreshService } from './refresh.service';
 
 describe('Lógica de dominio avícola', () => {
@@ -32,7 +31,7 @@ describe('Lógica de dominio avícola', () => {
         providers: [
           GranjasService,
           RefreshService,
-          { provide: FirestoreService, useValue: {} }
+          { provide: ApiService, useValue: {} }
         ]
       });
       service = TestBed.inject(GranjasService);
@@ -50,8 +49,8 @@ describe('Lógica de dominio avícola', () => {
 
   describe('GastosService', () => {
     let service: GastosService;
-    const mockFs = {
-      whereEq: vi.fn()
+    const mockApi = {
+      get: vi.fn()
     };
     const mockVentas = {
       getResumenVentas: vi.fn()
@@ -63,8 +62,7 @@ describe('Lógica de dominio avícola', () => {
         providers: [
           GastosService,
           RefreshService,
-          { provide: FirestoreService, useValue: mockFs },
-          { provide: StorageService, useValue: {} },
+          { provide: ApiService, useValue: mockApi },
           { provide: VentasService, useValue: mockVentas }
         ]
       });
@@ -72,7 +70,7 @@ describe('Lógica de dominio avícola', () => {
     });
 
     it('calcula resumen de gastos por lote y ordena categorías descendentemente', async () => {
-      mockFs.whereEq.mockResolvedValue([
+      mockApi.get.mockResolvedValue([
         { id: '1', loteId: 'L1', fecha: '2026-12-01', categoria: 'INSUMOS', descripcion: 'Vacuna', monto: 200 },
         { id: '2', loteId: 'L1', fecha: '2026-12-02', categoria: 'ALIMENTO', descripcion: 'Maíz', monto: 1000 },
         { id: '3', loteId: 'L1', fecha: '2026-12-03', categoria: 'ALIMENTO', descripcion: 'Soya', monto: 500 }
@@ -89,7 +87,7 @@ describe('Lógica de dominio avícola', () => {
     });
 
     it('calcula rentabilidad y ROI correctamente', async () => {
-      mockFs.whereEq.mockResolvedValue([
+      mockApi.get.mockResolvedValue([
         { id: '1', loteId: 'L1', fecha: '2026-12-01', categoria: 'ALIMENTO', descripcion: 'Alimento', monto: 2000 }
       ]);
       mockVentas.getResumenVentas.mockResolvedValue({ totalBs: 3000, totalKg: 200, pendientes: 0 });
@@ -102,7 +100,7 @@ describe('Lógica de dominio avícola', () => {
     });
 
     it('devuelve ROI 0 cuando no hay gastos registrados', async () => {
-      mockFs.whereEq.mockResolvedValue([]);
+      mockApi.get.mockResolvedValue([]);
       mockVentas.getResumenVentas.mockResolvedValue({ totalBs: 1500, totalKg: 100, pendientes: 0 });
 
       const rent = await service.getRentabilidadPorLote('L1');

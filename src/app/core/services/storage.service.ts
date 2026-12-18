@@ -1,8 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import {
-  ref, uploadBytesResumable, getDownloadURL, deleteObject, FirebaseStorage
-} from 'firebase/storage';
-import { FirebaseService } from './firebase.service';
+import { ApiService } from './api.service';
 
 export interface UploadResult {
   url: string;
@@ -13,36 +10,23 @@ export interface UploadResult {
   providedIn: 'root'
 })
 export class StorageService {
-  private storage: FirebaseStorage = inject(FirebaseService).storage;
+  private api = inject(ApiService);
 
   /**
-   * Sube un archivo arbitrario al path indicado en Storage.
-   * Devuelve la URL pública de descarga + el path (para borrar después).
+   * Sube un archivo arbitrario al backend en el path indicado.
+   * Devuelve la URL de descarga + el path (para borrar después).
    */
   async uploadFile(path: string, file: Blob | File): Promise<UploadResult> {
-    const storageRef = ref(this.storage, path);
-    const task = uploadBytesResumable(storageRef, file);
-    return new Promise<UploadResult>((resolve, reject) => {
-      task.on(
-        'state_changed',
-        undefined,
-        (err) => reject(err),
-        async () => {
-          try {
-            const url = await getDownloadURL(task.snapshot.ref);
-            resolve({ url, path });
-          } catch (e) {
-            reject(e);
-          }
-        }
-      );
-    });
+    const formData = new FormData();
+    const fileName = file instanceof File ? file.name : 'archivo.jpg';
+    formData.append('file', file, fileName);
+    formData.append('path', path);
+    return this.api.postForm<UploadResult>('/storage/upload', formData);
   }
 
   async deleteFile(path: string): Promise<void> {
     if (!path) return;
-    const storageRef = ref(this.storage, path);
-    await deleteObject(storageRef).catch(() => {
+    await this.api.delete('/storage/file', { path }).catch(() => {
       // si no existe, ignorar (mejor no romper el flujo de delete del gasto)
     });
   }
